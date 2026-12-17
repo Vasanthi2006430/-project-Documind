@@ -591,26 +591,27 @@ if prompt:
             answer = answer_question(prompt, passages)
         except RuntimeError as error:
             st.error(str(error))
-            st.rerun()
-        source_pages = ", ".join(
-            str(page)
-            for page in sorted(
-                {int(passage["page_number"]) for passage in passages}
+        else:
+            source_pages = ", ".join(
+                str(page)
+                for page in sorted(
+                    {int(passage["page_number"]) for passage in passages}
+                )
             )
-        )
-        assistant_id = save_message(
-            st.session_state.session_id,
-            "assistant",
-            answer,
-        )
-        source_pages_by_id[assistant_id] = source_pages
-        source_passages_by_id[assistant_id] = passages
-        st.session_state.source_pages_by_id = source_pages_by_id
-        st.session_state.source_passages_by_id = source_passages_by_id
+            assistant_id = save_message(
+                st.session_state.session_id,
+                "assistant",
+                answer,
+            )
+            source_pages_by_id[assistant_id] = source_pages
+            source_passages_by_id[assistant_id] = passages
+            st.session_state.source_pages_by_id = source_pages_by_id
+            st.session_state.source_passages_by_id = source_passages_by_id
+            st.rerun()
     else:
         save_message(
             st.session_state.session_id,
             "assistant",
             NO_INFORMATION_RESPONSE,
         )
-    st.rerun()
+        st.rerun()

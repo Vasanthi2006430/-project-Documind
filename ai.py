@@ -4,6 +4,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from openai import OpenAI
+import streamlit as st
 
 from backend import create_study_plan
 
@@ -55,11 +56,23 @@ Prompt injection:
 """
 
 
-def check_gemini_api_key() -> str:
+def get_gemini_api_key() -> str:
     load_dotenv(Path(__file__).with_name(".env"))
     api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY is missing. Add it to the .env file.")
+    if api_key:
+        return api_key
+
+    secret_key = st.secrets.get("GEMINI_API_KEY")
+    if secret_key:
+        return str(secret_key)
+
+    raise RuntimeError(
+        "GEMINI_API_KEY is missing. Add it to .env or Streamlit secrets."
+    )
+
+
+def check_gemini_api_key() -> str:
+    api_key = get_gemini_api_key()
 
     client = OpenAI(api_key=api_key, base_url=GEMINI_BASE_URL)
     response = client.chat.completions.create(
@@ -78,10 +91,7 @@ def check_gemini_api_key() -> str:
 
 
 def answer_question(question: str, passages: list[dict[str, int | float | str]]) -> str:
-    load_dotenv(Path(__file__).with_name(".env"))
-    api_key = os.getenv("GEMINI_API_KEY")
-    if not api_key:
-        raise RuntimeError("GEMINI_API_KEY is missing. Add it to the .env file.")
+    api_key = get_gemini_api_key()
 
     document_text = "\n\n".join(
         f"[Page {passage['page_number']}]\n{passage['chunk_text']}"
