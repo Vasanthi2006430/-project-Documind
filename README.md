@@ -16,15 +16,20 @@ From the project directory, create a virtual environment:
 python -m venv .venv
 ```
 
-Install the packages used by the app:
+Install the packages used by the Streamlit app:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install streamlit fastapi uvicorn openai python-dotenv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 For macOS/Linux, use `.venv/bin/python` in place of `.\.venv\Scripts\python.exe`.
 
-`requirements.txt` is currently empty, so the explicit package command above is required.
+The API additionally requires `fastapi` and `uvicorn`. Install them only when you
+want to run the API:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install fastapi uvicorn
+```
 
 ## Environment
 
@@ -111,7 +116,23 @@ The live checks cover two document answers, off-topic refusal, prompt-injection 
 
 ## Deployment
 
-For Streamlit Community Cloud, deploy `app.py`, add `GEMINI_API_KEY` as a secret in the deployment settings, and keep `.env` out of source control. The deployed URL should be added here when available.
+To deploy the MVP on Streamlit Community Cloud:
+
+1. Push this repository to GitHub.
+2. In Streamlit Community Cloud, create an app from the repository and select
+   `app.py` as the main file.
+3. In the app's **Advanced settings > Secrets**, add:
+
+   ```toml
+   GEMINI_API_KEY = "your_gemini_api_key_here"
+   ```
+
+   Use the value from `.streamlit/secrets.toml.example` only as the key name.
+   Never paste a real key into source files or commit it to Git.
+4. Deploy the app. Streamlit will install the packages in `requirements.txt`.
+5. Open the public URL and test the deployment with the sample PDF.
+
+The deployed URL should be added here when available.
 
 Application screenshots are not yet available in this workspace.
 
