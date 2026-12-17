@@ -114,6 +114,36 @@ Run the five live AI checks with a valid `.env` key:
 
 The live checks cover two document answers, off-topic refusal, prompt-injection refusal, and a study-plan tool request.
 
+## MVP smoke test and feature freeze
+
+The MVP feature scope is frozen after this checklist. Do not add features without
+a team decision.
+
+Install the API test dependencies if they are not already available:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install fastapi uvicorn
+```
+
+Run the full smoke test with a valid `.env` key and the public deployment URL:
+
+```powershell
+.\.venv\Scripts\python.exe tests/test_app.py --deployed-url "https://your-app.streamlit.app"
+```
+
+The test verifies:
+
+- The Streamlit app uploads `data/sample_syllabus.pdf`.
+- A document question returns an answer and source pages.
+- SQLite saves the user and assistant messages.
+- The study-plan tool creates a five-day plan.
+- API `/health` and `/ask` return successful responses.
+- The public URL responds with HTTP 200 without exposing `GEMINI_API_KEY` or
+  its value.
+
+The smoke test requires live Gemini access and a public deployment URL. A
+failure in any check blocks the MVP freeze until the critical issue is fixed.
+
 ## Deployment
 
 To deploy the MVP on Streamlit Community Cloud:
