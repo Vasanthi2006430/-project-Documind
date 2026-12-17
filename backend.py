@@ -313,13 +313,19 @@ def ensure_default_document() -> dict[str, int | str] | None:
     initialize_database()
     connection = get_connection()
     try:
-        document_count = connection.execute(
-            "SELECT COUNT(*) FROM documents"
+        chunk_count = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM chunks
+            JOIN documents ON documents.id = chunks.document_id
+            WHERE documents.title = ?
+            """,
+            (DEFAULT_DOCUMENT_NAME.removesuffix(".pdf"),),
         ).fetchone()[0]
     finally:
         connection.close()
 
-    if document_count:
+    if chunk_count:
         return None
 
     default_document_path = Path(__file__).with_name(DEFAULT_DOCUMENT_NAME)
