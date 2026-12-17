@@ -4,6 +4,7 @@ from ai import answer_question
 from backend import (
     MIN_RETRIEVAL_SCORE,
     create_session,
+    ensure_default_document,
     load_messages,
     load_sessions,
     process_pdf_upload,
@@ -16,6 +17,7 @@ st.title("DOCUMIND – Chat with Your PDFs")
 
 NO_INFORMATION_RESPONSE = "I could not find that in the uploaded documents."
 
+ensure_default_document()
 sessions = load_sessions()
 
 with st.sidebar:

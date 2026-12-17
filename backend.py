@@ -5,6 +5,7 @@ import json
 import math
 import re
 import zlib
+from pathlib import Path
 
 from db import save_document_with_chunks, save_study_plan
 
@@ -38,6 +39,7 @@ _SEARCH_STOP_WORDS = {
 }
 
 MIN_RETRIEVAL_SCORE = 2.0
+DEFAULT_DOCUMENT_NAME = "DOCUMIND_SRS (1).pdf"
 
 
 def create_study_plan(topic: str, available_days: int) -> dict[str, object]:
@@ -305,6 +307,30 @@ def process_pdf_upload(file_name: str, pdf_bytes: bytes) -> dict[str, int | str]
         "status": "ready",
         "chunk_count": len(chunks),
     }
+
+
+def ensure_default_document() -> dict[str, int | str] | None:
+    initialize_database()
+    connection = get_connection()
+    try:
+        document_count = connection.execute(
+            "SELECT COUNT(*) FROM documents"
+        ).fetchone()[0]
+    finally:
+        connection.close()
+
+    if document_count:
+        return None
+
+    default_document_path = Path(__file__).with_name(DEFAULT_DOCUMENT_NAME)
+    if not default_document_path.is_file():
+        raise FileNotFoundError(
+            f"Default document is missing: {default_document_path}"
+        )
+    return process_pdf_upload(
+        default_document_path.name,
+        default_document_path.read_bytes(),
+    )
 
 
 def create_session(title: str | None = None) -> int:
