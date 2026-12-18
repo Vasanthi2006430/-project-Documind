@@ -1,4 +1,5 @@
 import streamlit as st
+from openai import APIError
 
 from ai import answer_question
 from backend import (
@@ -116,7 +117,7 @@ if prompt:
     if passages:
         try:
             answer = answer_question(prompt, passages)
-        except RuntimeError as error:
+        except (APIError, RuntimeError) as error:
             st.error(str(error))
             st.rerun()
         source_pages = ", ".join(

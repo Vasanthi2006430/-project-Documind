@@ -1,11 +1,13 @@
 from datetime import datetime, timezone
-import base64
 from collections import Counter
 import json
 import math
 import re
-import zlib
+from io import BytesIO
 from pathlib import Path
+
+from pypdf import PdfReader
+from pypdf.errors import PdfReadError
 
 from db import save_document_with_chunks, save_study_plan
 
@@ -160,96 +162,14 @@ def search_chunks(
 
 
 def extract_pdf_pages(pdf_bytes: bytes) -> list[str]:
-    object_pattern = re.compile(
-        rb"(?s)(\d+)\s+0\s+obj\b(.*?)stream\s*\r?\n(.*?)endstream",
-        re.DOTALL,
-    )
-    objects: dict[int, tuple[bytes, bytes]] = {}
-    for match in object_pattern.finditer(pdf_bytes):
-        object_number = int(match.group(1))
-        dictionary = match.group(2)
-        raw_stream = match.group(3).strip()
-        try:
-            if b"ASCII85Decode" in dictionary:
-                if raw_stream.endswith(b"~>"):
-                    raw_stream = raw_stream[:-2]
-                raw_stream = base64.a85decode(raw_stream)
-            if b"FlateDecode" in dictionary:
-                raw_stream = zlib.decompress(raw_stream)
-        except (ValueError, zlib.error):
-            continue
-        objects[object_number] = (dictionary, raw_stream)
-
-    page_pattern = re.compile(
-        rb"(?s)(\d+)\s+0\s+obj\b(.*?)endobj",
-        re.DOTALL,
-    )
-    pages: list[tuple[int, list[int]]] = []
-    for match in page_pattern.finditer(pdf_bytes):
-        object_number = int(match.group(1))
-        body = match.group(2)
-        if not re.search(rb"/Type\s*/Page\b", body):
-            continue
-        content_numbers = [
-            int(number)
-            for number in re.findall(rb"/Contents\s*\[?\s*(\d+)\s+0\s+R", body)
-        ]
-        pages.append((object_number, content_numbers))
-
-    def decode_pdf_string(raw: str) -> str:
-        escapes = {
-            "n": "\n",
-            "r": "\r",
-            "t": "\t",
-            "b": "\b",
-            "f": "\f",
-        }
-        output: list[str] = []
-        index = 0
-        while index < len(raw):
-            if raw[index] != "\\":
-                output.append(raw[index])
-                index += 1
-                continue
-            if index + 1 >= len(raw):
-                break
-            escaped = raw[index + 1]
-            if escaped in escapes:
-                output.append(escapes[escaped])
-                index += 2
-            elif escaped.isdigit():
-                digits = raw[index + 1:index + 4]
-                digits = digits.rstrip(" ")
-                output.append(chr(int(digits[:3], 8)))
-                index += 1 + len(digits)
-            else:
-                output.append(escaped)
-                index += 2
-        return "".join(output)
-
-    def text_from_stream(stream: bytes) -> str:
-        text = stream.decode("latin-1", errors="replace")
-        pieces: list[str] = []
-        for block in re.findall(r"BT\b(.*?)ET\b", text, flags=re.DOTALL):
-            for raw_string in re.findall(r"\((?:\\.|[^\\)])*\)", block):
-                pieces.append(decode_pdf_string(raw_string[1:-1]))
-        return " ".join(pieces).strip()
-
-    extracted_pages: list[str] = []
-    if pages:
-        for _, content_numbers in pages:
-            page_text = " ".join(
-                text_from_stream(objects[number][1])
-                for number in content_numbers
-                if number in objects
-            ).strip()
-            extracted_pages.append(page_text)
-    else:
-        for _, stream in objects.values():
-            page_text = text_from_stream(stream)
-            if page_text:
-                extracted_pages.append(page_text)
-    return extracted_pages
+    try:
+        reader = PdfReader(BytesIO(pdf_bytes))
+    except PdfReadError as error:
+        raise ValueError("The uploaded PDF could not be read.") from error
+    return [
+        page.extract_text() or ""
+        for page in reader.pages
+    ]
 
 
 def chunk_page_text(page_text: str, page_number: int) -> list[tuple[int, str, int]]:
