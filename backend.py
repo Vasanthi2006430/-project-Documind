@@ -295,6 +295,47 @@ def save_message(session_id: int, role: str, content: str) -> int:
         connection.close()
 
 
+def update_message(message_id: int, session_id: int, content: str) -> None:
+    content = content.strip()
+    if not content:
+        raise ValueError("Message content must not be blank.")
+
+    initialize_database()
+    connection = get_connection()
+    try:
+        with connection:
+            cursor = connection.execute(
+                """
+                UPDATE messages
+                SET content = ?
+                WHERE id = ? AND session_id = ?
+                """,
+                (content, message_id, session_id),
+            )
+            if cursor.rowcount != 1:
+                raise LookupError("Message not found.")
+    finally:
+        connection.close()
+
+
+def delete_message(message_id: int, session_id: int) -> None:
+    initialize_database()
+    connection = get_connection()
+    try:
+        with connection:
+            cursor = connection.execute(
+                """
+                DELETE FROM messages
+                WHERE id = ? AND session_id = ?
+                """,
+                (message_id, session_id),
+            )
+            if cursor.rowcount != 1:
+                raise LookupError("Message not found.")
+    finally:
+        connection.close()
+
+
 def load_messages(session_id: int) -> list[dict[str, int | str]]:
     initialize_database()
     connection = get_connection()

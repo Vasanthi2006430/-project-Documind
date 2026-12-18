@@ -5,12 +5,14 @@ from ai import answer_question
 from backend import (
     MIN_RETRIEVAL_SCORE,
     create_session,
+    delete_message,
     ensure_default_document,
     load_messages,
     load_sessions,
     process_pdf_upload,
     save_message,
     search_chunks,
+    update_message,
 )
 
 
@@ -86,10 +88,76 @@ source_passages_by_id = st.session_state.get("source_passages_by_id", {})
 
 for message in load_messages(st.session_state.session_id):
     with st.chat_message(message["role"]):
-        if message["content"] == NO_INFORMATION_RESPONSE:
-            st.info(message["content"])
+        message_id = int(message["id"])
+        editing_message_id = st.session_state.get("editing_message_id")
+        deleting_message_id = st.session_state.get("deleting_message_id")
+
+        if editing_message_id == message_id:
+            edited_content = st.text_area(
+                "Edit message",
+                value=message["content"],
+                key=f"edited_message_{message_id}",
+            )
+            save_column, cancel_column = st.columns(2)
+            if save_column.button("Save", key=f"save_message_{message_id}"):
+                try:
+                    update_message(
+                        message_id,
+                        st.session_state.session_id,
+                        edited_content,
+                    )
+                except (LookupError, ValueError) as error:
+                    st.error(str(error))
+                else:
+                    st.session_state.pop("editing_message_id", None)
+                    st.session_state.pop(f"edited_message_{message_id}", None)
+                    st.rerun()
+            if cancel_column.button("Cancel", key=f"cancel_edit_{message_id}"):
+                st.session_state.pop("editing_message_id", None)
+                st.session_state.pop(f"edited_message_{message_id}", None)
+                st.rerun()
+        elif deleting_message_id == message_id:
+            st.warning("Delete this message?")
+            delete_column, cancel_column = st.columns(2)
+            if delete_column.button(
+                "Delete",
+                key=f"confirm_delete_message_{message_id}",
+            ):
+                try:
+                    delete_message(
+                        message_id,
+                        st.session_state.session_id,
+                    )
+                except LookupError as error:
+                    st.error(str(error))
+                else:
+                    st.session_state.pop("deleting_message_id", None)
+                    st.rerun()
+            if cancel_column.button(
+                "Cancel",
+                key=f"cancel_delete_{message_id}",
+            ):
+                st.session_state.pop("deleting_message_id", None)
+                st.rerun()
         else:
-            st.markdown(message["content"])
+            if message["content"] == NO_INFORMATION_RESPONSE:
+                st.info(message["content"])
+            else:
+                st.markdown(message["content"])
+
+            edit_column, delete_column = st.columns([1, 1])
+            if edit_column.button("Edit", key=f"edit_message_{message_id}"):
+                st.session_state.editing_message_id = message_id
+                st.session_state.pop("deleting_message_id", None)
+                st.rerun()
+            if delete_column.button(
+                "Delete",
+                key=f"delete_message_{message_id}",
+            ):
+                st.session_state.deleting_message_id = message_id
+                st.session_state.pop("editing_message_id", None)
+                st.rerun()
+
         if message["role"] == "assistant":
             source_pages = source_pages_by_id.get(message["id"])
             if source_pages:
